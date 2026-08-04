@@ -37,10 +37,44 @@
 
     #btn-zoom-in { right: 20px; bottom: 160px; }
     #btn-zoom-out { right: 20px; bottom: 30px; }
+
+    /* キャラクター選択UI */
+    #character-select {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 8px;
+      z-index: 9999;
+    }
+
+    .char-btn {
+      background: rgba(0,0,0,0.6);
+      color: white;
+      padding: 10px 18px;
+      border-radius: 20px;
+      font-size: 14px;
+      border: 2px solid transparent;
+      user-select: none;
+    }
+
+    .char-btn.active {
+      background: rgba(255,180,0,0.9);
+      color: #222;
+      border-color: #fff;
+      font-weight: bold;
+    }
   </style>
 </head>
 
 <body>
+
+<!-- キャラクター選択 -->
+<div id="character-select">
+  <div id="btn-char-barnic" class="char-btn active">バーニック</div>
+  <div id="btn-char-bunny" class="char-btn">バニー駅員</div>
+</div>
 
 <!-- UIボタン -->
 <div id="btn-fwd" class="ui-btn">前へ</div>
@@ -73,22 +107,37 @@
 
   <a-camera></a-camera>
 
-  <!-- 船モデル（忠彰の正しいファイル名） -->
-<a-entity id="ship"
-          gltf-model="https://marunonbe.github.io/FaceBoardAR/models/ここにコピペ.glb"
-          position="0 -0.5 -2"
-          rotation="0 180 0"
-          scale="0.8 0.8 0.8">
-</a-entity>
-
-
-  <!-- 顔出し看板 -->
-  <a-entity id="face-board"
-            gltf-model="https://marunonbe.github.io/FaceBoardAR/models/Barnic_Face_Hole.glb"
-            position="0 0 -1.5"
+  <!-- 船モデル -->
+  <a-entity id="ship"
+            gltf-model="https://marunonbe.github.io/FaceBoardAR/models/ここにコピペ.glb"
+            position="0 -0.5 -2"
             rotation="0 180 0"
-            scale="0.8 0.8 0.8"
-            shadow="cast: true;">
+            scale="0.8 0.8 0.8">
+  </a-entity>
+
+  <!-- 顔出し看板グループ（位置・拡縮はこのグループにまとめて適用） -->
+  <a-entity id="face-board-group" position="0 0 -1.5" scale="0.8 0.8 0.8">
+
+    <!-- バーニック（画像ベース・パラパラアニメ） -->
+    <a-image id="board-barnic"
+             src="./barnic_neutral.png"
+             width="1" height="1.32"
+             position="0 0 0"
+             rotation="0 0 0"
+             transparent="true"
+             visible="true">
+    </a-image>
+
+    <!-- バニー駅員（画像ベース・パラパラアニメ） -->
+    <a-image id="board-bunny"
+             src="./bunny_neutral.png"
+             width="1" height="1.32"
+             position="0 0 0"
+             rotation="0 0 0"
+             transparent="true"
+             visible="false">
+    </a-image>
+
   </a-entity>
 
   <!-- 影を受ける透明地面 -->
@@ -104,22 +153,19 @@
 </a-scene>
 
 <script>
-// 看板モデル
-const faceBoard = document.getElementById("face-board");
+// ---- 看板グループの位置・拡縮調整 ----
+const faceBoardGroup = document.getElementById("face-board-group");
 const ground = document.getElementById("shadow-ground");
 
-// 現在の値
 let fbPos = { x: 0, y: 0, z: -1.5 };
 let fbScale = 0.8;
 
-// 更新関数
 function updateFaceBoard() {
-  faceBoard.setAttribute("position", `${fbPos.x} ${fbPos.y} ${fbPos.z}`);
-  faceBoard.setAttribute("scale", `${fbScale} ${fbScale} ${fbScale}`);
+  faceBoardGroup.setAttribute("position", `${fbPos.x} ${fbPos.y} ${fbPos.z}`);
+  faceBoardGroup.setAttribute("scale", `${fbScale} ${fbScale} ${fbScale}`);
   ground.setAttribute("position", `${fbPos.x} -0.01 ${fbPos.z}`);
 }
 
-// UI 操作
 document.getElementById("btn-fwd").onclick = () => { fbPos.z -= 0.2; updateFaceBoard(); };
 document.getElementById("btn-back").onclick = () => { fbPos.z += 0.2; updateFaceBoard(); };
 
@@ -132,8 +178,46 @@ document.getElementById("btn-height-down").onclick = () => { fbPos.y -= 0.15; up
 document.getElementById("btn-zoom-in").onclick = () => { fbScale += 0.1; updateFaceBoard(); };
 document.getElementById("btn-zoom-out").onclick = () => { fbScale -= 0.1; if (fbScale < 0.2) fbScale = 0.2; updateFaceBoard(); };
 
-// 初期反映
 updateFaceBoard();
+
+// ---- キャラクター切り替え ----
+const boardBarnic = document.getElementById("board-barnic");
+const boardBunny = document.getElementById("board-bunny");
+const btnCharBarnic = document.getElementById("btn-char-barnic");
+const btnCharBunny = document.getElementById("btn-char-bunny");
+
+let currentChar = "barnic"; // "barnic" | "bunny"
+
+function selectCharacter(name) {
+  currentChar = name;
+  boardBarnic.setAttribute("visible", name === "barnic");
+  boardBunny.setAttribute("visible", name === "bunny");
+  btnCharBarnic.classList.toggle("active", name === "barnic");
+  btnCharBunny.classList.toggle("active", name === "bunny");
+}
+
+btnCharBarnic.onclick = () => selectCharacter("barnic");
+btnCharBunny.onclick = () => selectCharacter("bunny");
+
+// ---- パラパラ漫画アニメーション（両腕を振る） ----
+const ANIM_INTERVAL_MS = 260;
+
+const barnicFrames = ["./barnic_wave1.png", "./barnic_wave2.png"];
+const bunnyFrames = ["./bunny_wave1.png", "./bunny_wave2.png"];
+
+let barnicFrameIndex = 0;
+let bunnyFrameIndex = 0;
+
+setInterval(() => {
+  // 表示中のキャラクターだけコマを進める
+  if (currentChar === "barnic") {
+    barnicFrameIndex = (barnicFrameIndex + 1) % barnicFrames.length;
+    boardBarnic.setAttribute("src", barnicFrames[barnicFrameIndex]);
+  } else {
+    bunnyFrameIndex = (bunnyFrameIndex + 1) % bunnyFrames.length;
+    boardBunny.setAttribute("src", bunnyFrames[bunnyFrameIndex]);
+  }
+}, ANIM_INTERVAL_MS);
 </script>
 
 </body>
