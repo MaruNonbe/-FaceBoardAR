@@ -7,6 +7,30 @@
                  user-scalable=no, viewport-fit=cover" />
   <title>FaceBoard AR - Shadow Edition</title>
 
+  <!--
+    AR.js には「インカメラを使う」設定が用意されていないため、
+    getUserMedia を横取りして facingMode を強制的に "user"(インカメラ)にする。
+    A-Frame / AR.js の読み込みより前に必ず実行しておく必要がある。
+  -->
+  <script>
+    (function () {
+      const originalGetUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      navigator.mediaDevices.getUserMedia = function (constraints) {
+        constraints = constraints || {};
+        const videoConstraints =
+          typeof constraints.video === "object" ? constraints.video : {};
+
+        constraints.video = Object.assign({}, videoConstraints, {
+          facingMode: { ideal: "user" }
+        });
+        // 特定のdeviceIdが指定されている場合はfacingMode指定と競合するため外す
+        delete constraints.video.deviceId;
+
+        return originalGetUserMedia(constraints);
+      };
+    })();
+  </script>
+
   <!-- A-Frame / AR.js -->
   <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
   <script src="https://cdn.jsdelivr.net/gh/AR-js-org/AR.js@3.4.2/aframe/build/aframe-ar.js"></script>
@@ -74,6 +98,7 @@
 <div id="character-select">
   <div id="btn-char-barnic" class="char-btn active">バーニック</div>
   <div id="btn-char-bunny" class="char-btn">バニー駅員</div>
+  <div id="btn-mirror" class="char-btn">鏡像 OFF</div>
 </div>
 
 <!-- UIボタン -->
@@ -218,6 +243,36 @@ setInterval(() => {
     boardBunny.setAttribute("src", bunnyFrames[bunnyFrameIndex]);
   }
 }, ANIM_INTERVAL_MS);
+
+// ---- インカメラ映像のミラー表示切り替え ----
+// フロントカメラの映像は左右反転していないため、
+// セルフィー感覚で使いたい場合はミラー表示に切り替えられるようにする。
+// ※ミラーON時は画面表示が反転するだけで、実際の映像データは反転しない点に注意。
+const btnMirror = document.getElementById("btn-mirror");
+let mirrorOn = false;
+
+function applyMirrorToVideo() {
+  const video = document.querySelector("video");
+  if (video) {
+    video.style.transform = mirrorOn ? "scaleX(-1)" : "";
+  }
+}
+
+btnMirror.onclick = () => {
+  mirrorOn = !mirrorOn;
+  btnMirror.textContent = mirrorOn ? "鏡像 ON" : "鏡像 OFF";
+  btnMirror.classList.toggle("active", mirrorOn);
+  applyMirrorToVideo();
+};
+
+// AR.js がvideo要素を生成するタイミングが遅れることがあるため、監視して適用する
+const videoWatcher = setInterval(() => {
+  const video = document.querySelector("video");
+  if (video) {
+    applyMirrorToVideo();
+    clearInterval(videoWatcher);
+  }
+}, 300);
 </script>
 
 </body>
