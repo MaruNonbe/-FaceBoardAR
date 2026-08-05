@@ -8,11 +8,14 @@
   <title>FaceBoard AR - Shadow Edition</title>
 
   <!--
-    AR.js には「インカメラを使う」設定が用意されていないため、
-    getUserMedia を横取りして facingMode を強制的に "user"(インカメラ)にする。
+    AR.js には「カメラを切り替える」設定が用意されていないため、
+    getUserMedia を横取りして facingMode を制御できるようにする。
     A-Frame / AR.js の読み込みより前に必ず実行しておく必要がある。
   -->
   <script>
+    // インカメラ/通常カメラの現在の状態（あとでボタンから切り替える）
+    window.currentFacingMode = "user"; // "user"=インカメラ / "environment"=通常カメラ
+
     (function () {
       const originalGetUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
       navigator.mediaDevices.getUserMedia = function (constraints) {
@@ -21,7 +24,7 @@
           typeof constraints.video === "object" ? constraints.video : {};
 
         constraints.video = Object.assign({}, videoConstraints, {
-          facingMode: { ideal: "user" }
+          facingMode: { ideal: window.currentFacingMode }
         });
         // 特定のdeviceIdが指定されている場合はfacingMode指定と競合するため外す
         delete constraints.video.deviceId;
@@ -99,6 +102,7 @@
   <div id="btn-char-barnic" class="char-btn active">バーニック</div>
   <div id="btn-char-bunny" class="char-btn">バニー駅員</div>
   <div id="btn-mirror" class="char-btn">鏡像 OFF</div>
+  <div id="btn-switch-camera" class="char-btn">🤳 インカメラ</div>
 </div>
 
 <!-- UIボタン -->
@@ -273,6 +277,34 @@ const videoWatcher = setInterval(() => {
     clearInterval(videoWatcher);
   }
 }, 300);
+
+// ---- インカメラ/通常カメラの切り替え ----
+const btnSwitchCamera = document.getElementById("btn-switch-camera");
+
+async function switchCamera() {
+  window.currentFacingMode = window.currentFacingMode === "user" ? "environment" : "user";
+  btnSwitchCamera.textContent =
+    window.currentFacingMode === "user" ? "🤳 インカメラ" : "📷 通常カメラ";
+
+  const video = document.querySelector("video");
+  if (!video) return;
+
+  // 現在のストリームを止めてから、新しいfacingModeで取得し直す
+  if (video.srcObject) {
+    video.srcObject.getTracks().forEach((track) => track.stop());
+  }
+
+  try {
+    const newStream = await navigator.mediaDevices.getUserMedia({ video: true });
+    video.srcObject = newStream;
+    await video.play();
+  } catch (err) {
+    console.error("カメラ切り替えに失敗しました", err);
+    alert("カメラの切り替えに失敗しました。ブラウザやカメラの権限設定をご確認ください。");
+  }
+}
+
+btnSwitchCamera.onclick = switchCamera;
 </script>
 
 </body>
